@@ -1,5 +1,20 @@
+
 import React, { useState, useEffect } from 'react';
-import { User, Bell, Database, RotateCcw, X, Check, Mail, Send, AlertCircle, Clock, ShieldCheck, CheckCircle2, Loader2 } from 'lucide-react';
+import {
+  User,
+  Bell,
+  Database,
+  RotateCcw,
+  X,
+  Check,
+  Mail,
+  Send,
+  AlertCircle,
+  Clock,
+  ShieldCheck,
+  CheckCircle2,
+  Loader2
+} from 'lucide-react';
 import { api } from '../services/api';
 
 export default function SettingsModal({
@@ -23,7 +38,9 @@ export default function SettingsModal({
 
   useEffect(() => {
     if (!isOpen) return;
+
     let isMounted = true;
+
     api.getEmailStatus()
       .then((status) => {
         if (isMounted && status) setEmailStatus(status);
@@ -31,6 +48,7 @@ export default function SettingsModal({
       .catch((err) => {
         console.warn('Failed to load email status:', err);
       });
+
     return () => {
       isMounted = false;
     };
@@ -39,8 +57,10 @@ export default function SettingsModal({
   const handleSendTestEmail = async () => {
     setIsSendingTest(true);
     setTestEmailFeedback(null);
+
     try {
       const res = await api.sendTestEmail();
+
       setTestEmailFeedback({
         type: 'success',
         text: res.message || 'Test email sent successfully! Please check administrator inbox.'
@@ -59,6 +79,7 @@ export default function SettingsModal({
 
   const handleSaveProfile = (e) => {
     e.preventDefault();
+
     const initials = name
       .split(' ')
       .map((n) => n[0])
@@ -74,6 +95,7 @@ export default function SettingsModal({
     });
 
     setSavedSuccess(true);
+
     setTimeout(() => {
       setSavedSuccess(false);
       onClose();
@@ -90,8 +112,11 @@ export default function SettingsModal({
         <div className="modal-header">
           <div className="modal-title-group">
             <h2 className="modal-title">Settings & Preferences</h2>
-            <p className="modal-subtitle">Customize user profile and workspace configuration</p>
+            <p className="modal-subtitle">
+              Customize user profile and workspace configuration
+            </p>
           </div>
+
           <button
             type="button"
             className="modal-close-btn"
@@ -103,6 +128,7 @@ export default function SettingsModal({
         </div>
 
         <div className="settings-body">
+
           {/* User Profile Section */}
           <form onSubmit={handleSaveProfile} className="settings-section">
             <div className="section-title-row">
@@ -173,6 +199,7 @@ export default function SettingsModal({
                     Show badge and alert when follow-ups are due today or overdue
                   </span>
                 </div>
+
                 <input
                   type="checkbox"
                   checked={emailAlerts}
@@ -183,7 +210,7 @@ export default function SettingsModal({
             </div>
           </div>
 
-          {/* Daily Follow-up Email (Internship Feature) */}
+          {/* Daily Follow-up Email */}
           <div className="settings-section">
             <div className="section-title-row">
               <Mail size={16} className="section-icon" />
@@ -191,7 +218,7 @@ export default function SettingsModal({
             </div>
 
             <p className="text-muted text-sm mb-3">
-              Automated morning briefing sent to administrator with follow-ups scheduled for today and overdue leads.
+              Automated daily briefing sent to administrator with follow-ups scheduled for today and overdue leads.
             </p>
 
             <div className="email-config-card">
@@ -207,6 +234,7 @@ export default function SettingsModal({
                     }`}
                   >
                     <span className="email-status-indicator"></span>
+
                     {emailStatus?.enabled && emailStatus?.configured
                       ? 'Daily Dispatch Active'
                       : emailStatus?.configured
@@ -243,22 +271,36 @@ export default function SettingsModal({
               <div className="email-meta-grid">
                 <div className="email-meta-row">
                   <span className="email-meta-label">Recipient</span>
-                  <span className="email-meta-value">{emailStatus?.recipient_masked || 'Not configured'}</span>
-                </div>
-                <div className="email-meta-row">
-                  <span className="email-meta-label">Scheduled Time</span>
                   <span className="email-meta-value">
-                    <Clock size={12} className="meta-icon" /> {emailStatus?.scheduled_time || '8:00 AM Asia/Kolkata'}
+                    {emailStatus?.recipient_masked || 'Not configured'}
                   </span>
                 </div>
+
+                {/* Updated delivery schedule display */}
+                <div className="email-meta-row">
+                  <span className="email-meta-label">Delivery Schedule</span>
+                  <span className="email-meta-value">
+                    <Clock size={12} className="meta-icon" />
+                    Automatically sent every day
+                  </span>
+                </div>
+
+                <p className="text-muted text-sm">
+                  Delivery time may vary depending on scheduler availability.
+                </p>
+
                 <div className="email-meta-row">
                   <span className="email-meta-label">Timezone</span>
-                  <span className="email-meta-value">{emailStatus?.timezone || 'Asia/Kolkata'}</span>
+                  <span className="email-meta-value">
+                    {emailStatus?.timezone || 'Asia/Kolkata'}
+                  </span>
                 </div>
+
                 <div className="email-meta-row">
                   <span className="email-meta-label">Duplicate Prevention</span>
                   <span className="email-meta-value">
-                    <ShieldCheck size={12} className="meta-icon" /> {emailStatus?.duplicate_prevention || 'Enabled (1 per calendar day)'}
+                    <ShieldCheck size={12} className="meta-icon" />
+                    {emailStatus?.duplicate_prevention || 'Enabled (1 per calendar day)'}
                   </span>
                 </div>
               </div>
@@ -270,7 +312,10 @@ export default function SettingsModal({
                   ) : (
                     <AlertCircle size={15} className="feedback-icon" />
                   )}
-                  <span className="feedback-text">{testEmailFeedback.text}</span>
+
+                  <span className="feedback-text">
+                    {testEmailFeedback.text}
+                  </span>
                 </div>
               )}
             </div>
@@ -289,11 +334,15 @@ export default function SettingsModal({
 
             <div className="danger-zone-box">
               <div className="danger-zone-info">
-                <span className="danger-zone-title">Reset to Default Sample Data</span>
+                <span className="danger-zone-title">
+                  Reset to Default Sample Data
+                </span>
+
                 <span className="danger-zone-desc">
                   Restores the original 12 sample leads with active overdue and today dates.
                 </span>
               </div>
+
               <button
                 type="button"
                 className="btn btn-outline-danger btn-sm"
@@ -309,10 +358,15 @@ export default function SettingsModal({
               </button>
             </div>
           </div>
+
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={onClose}
+          >
             Close
           </button>
         </div>
