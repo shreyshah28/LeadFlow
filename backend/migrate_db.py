@@ -67,7 +67,42 @@ def run_migration(db_path: str = None) -> bool:
         c.execute("CREATE INDEX IF NOT EXISTS ix_daily_email_logs_status ON daily_email_logs (status)")
         print("[Migration] Verified 'daily_email_logs' table and indices.")
 
-        # 5. Commit changes
+        # 6. Ensure lead_status_history table exists and backfill existing leads safely
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS lead_status_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                lead_id INTEGER NOT NULL,
+                from_status VARCHAR(50),
+                to_status VARCHAR(50) NOT NULL,
+                changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (lead_id) REFERENCES leads (id) ON DELETE CASCADE
+            )
+        """)
+        c.execute("CREATE INDEX IF NOT EXISTS ix_lead_status_history_lead_id ON lead_status_history (lead_id)")
+        c.execute("CREATE INDEX IF NOT EXISTS ix_lead_status_history_to_status ON lead_status_history (to_status)")
+        c.execute("CREATE INDEX IF NOT EXISTS ix_lead_status_history_changed_at ON lead_status_history (changed_at)")
+
+        # Backfill initial status history for any lead that has no history rows yet
+        c.execute("""
+            INSERT INTO lead_status_history (lead_id, from_status, to_status, changed_at)
+            SELECT
+                l.id,
+                NULL,
+                l.status,
+                CASE
+                    WHEN l.status IN ('Won', 'Lost')
+                        THEN COALESCE(l.updated_at, l.created_at, datetime('now'))
+                    ELSE COALESCE(l.created_at, l.updated_at, datetime('now'))
+                END
+            FROM leads l
+            WHERE NOT EXISTS (
+                SELECT 1 FROM lead_status_history h WHERE h.lead_id = l.id
+            )
+        """)
+        backfilled = c.rowcount
+        print(f"[Migration] Verified 'lead_status_history' table (backfilled {backfilled} leads).")
+
+        # 7. Commit changes
         conn.commit()
 
         # 6. Verify post-migration integrity

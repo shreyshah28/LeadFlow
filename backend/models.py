@@ -1,5 +1,6 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Float, Text, DateTime
+from sqlalchemy import Column, Integer, String, Float, Text, DateTime, ForeignKey
+from sqlalchemy.orm import relationship
 from database import Base
 
 class Lead(Base):
@@ -17,6 +18,13 @@ class Lead(Base):
     notes = Column(Text, nullable=True, default="")
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    status_history = relationship(
+        "LeadStatusHistory",
+        back_populates="lead",
+        cascade="all, delete-orphan",
+        passive_deletes=True
+    )
 
     def to_dict(self):
         created_iso = self.created_at.isoformat() if self.created_at else datetime.utcnow().isoformat()
@@ -70,4 +78,30 @@ class DailyEmailLog(Base):
             "sentAt": sent_iso,
             "error_message": self.error_message,
             "errorMessage": self.error_message
+        }
+
+
+class LeadStatusHistory(Base):
+    __tablename__ = "lead_status_history"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    lead_id = Column(Integer, ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True)
+    from_status = Column(String(50), nullable=True)
+    to_status = Column(String(50), nullable=False, index=True)
+    changed_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+    lead = relationship("Lead", back_populates="status_history")
+
+    def to_dict(self):
+        changed_iso = self.changed_at.isoformat() if self.changed_at else None
+        return {
+            "id": self.id,
+            "lead_id": self.lead_id,
+            "leadId": self.lead_id,
+            "from_status": self.from_status,
+            "fromStatus": self.from_status,
+            "to_status": self.to_status,
+            "toStatus": self.to_status,
+            "changed_at": changed_iso,
+            "changedAt": changed_iso
         }

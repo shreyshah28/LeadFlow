@@ -26,6 +26,7 @@ import database
 from database import engine, get_db, SessionLocal, Base, is_sqlite
 import migrate_db
 import email_service
+import analytics_service
 
 def get_relative_date(offset_days: int) -> str:
     target = date.today() + timedelta(days=offset_days)
@@ -187,6 +188,14 @@ def seed_sample_leads(db_session: Optional[Session] = None):
             for item in sample_leads:
                 db_lead = models.Lead(**item)
                 db.add(db_lead)
+                db.flush()
+                analytics_service.record_status_transition(
+                    db,
+                    lead_id=db_lead.id,
+                    from_status=None,
+                    to_status=db_lead.status,
+                    changed_at=db_lead.created_at or datetime.utcnow()
+                )
             db.commit()
             print("[Startup] Database initialized with 12 sample leads.")
     finally:
@@ -205,6 +214,10 @@ async def lifespan(app: FastAPI):
             except Exception as e:
                 print(f"[Startup Warning] SQLite migration skipped/failed: {e}")
         seed_sample_leads()
+        with SessionLocal() as db:
+            backfilled = analytics_service.backfill_missing_status_history(db)
+            if backfilled:
+                print(f"[Startup] Backfilled status history for {backfilled} existing leads.")
         print("[Startup] Database tables initialized and verified successfully.")
     except Exception as e:
         print(f"[Startup Warning] Database initialization deferred or failed: {e}")
@@ -322,6 +335,20 @@ def get_stats(db: Session = Depends(get_db)):
         due_today_leads=due_today,
         upcoming_leads=upcoming
     )
+
+# -----------------------------------------------------------------------------
+# GET /api/analytics/pipeline
+# -----------------------------------------------------------------------------
+@app.get("/api/analytics/pipeline", response_model=schemas.PipelineAnalyticsResponse)
+def get_pipeline_analytics(
+    period: str = Query("this_week", description="Time period: this_week, last_week, all_time"),
+    db: Session = Depends(get_db)
+):
+    try:
+        result = analytics_service.compute_pipeline_analytics(db, period=period)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    return schemas.PipelineAnalyticsResponse(**result)
 
 # -----------------------------------------------------------------------------
 # GET /api/leads
@@ -454,6 +481,14 @@ def create_lead(lead_in: schemas.LeadCreate, db: Session = Depends(get_db)):
         updated_at=now
     )
     db.add(new_lead)
+    db.flush()
+    analytics_service.record_status_transition(
+        db,
+        lead_id=new_lead.id,
+        from_status=None,
+        to_status=new_lead.status,
+        changed_at=now
+    )
     db.commit()
     db.refresh(new_lead)
     return new_lead
@@ -471,6 +506,7 @@ def update_lead(lead_id: int, lead_update: schemas.LeadUpdate, db: Session = Dep
         )
 
     update_data = lead_update.model_dump(exclude_unset=True)
+    old_status = lead.status
 
     if "company_name" in update_data and update_data["company_name"] is not None:
         val = update_data["company_name"].strip()
@@ -513,7 +549,16 @@ def update_lead(lead_id: int, lead_update: schemas.LeadUpdate, db: Session = Dep
     if "notes" in update_data and update_data["notes"] is not None:
         lead.notes = update_data["notes"].strip()
 
-    lead.updated_at = datetime.utcnow()
+    now = datetime.utcnow()
+    lead.updated_at = now
+    if lead.status != old_status:
+        analytics_service.record_status_transition(
+            db,
+            lead_id=lead.id,
+            from_status=old_status,
+            to_status=lead.status,
+            changed_at=now
+        )
     db.commit()
     db.refresh(lead)
     return lead
@@ -679,6 +724,14 @@ async def upload_csv(file: UploadFile = File(...), db: Session = Depends(get_db)
                 updated_at=now
             )
             db.add(new_lead)
+            db.flush()
+            analytics_service.record_status_transition(
+                db,
+                lead_id=new_lead.id,
+                from_status=None,
+                to_status=new_lead.status,
+                changed_at=now
+            )
             imported_count += 1
 
         db.commit()
@@ -713,6 +766,7 @@ def reset_sample_leads_endpoint(db: Session = Depends(get_db)):
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Reset sample data is disabled in production environments."
         )
+    db.query(models.LeadStatusHistory).delete()
     db.query(models.Lead).delete()
     db.commit()
     seed_sample_leads(db)

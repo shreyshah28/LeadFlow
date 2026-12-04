@@ -15,12 +15,34 @@ export default function Sidebar({
   leadsCount,
   urgentCount,
   wonCount,
+  pipelinePeriod = 'this_week',
+  onSelectPipelinePeriod,
+  pipelineAnalytics,
   isMobileOpen,
   setIsMobileOpen,
   onOpenSettings,
   userProfile
 }) {
-  const winRate = leadsCount > 0 ? Math.round((wonCount / leadsCount) * 100) : 0;
+  const analyticsWinRate = pipelineAnalytics
+    ? Number(pipelineAnalytics.winRate ?? pipelineAnalytics.win_rate ?? 0)
+    : leadsCount > 0
+    ? Math.round((wonCount / leadsCount) * 100)
+    : 0;
+  const displayWinRate = Number.isInteger(analyticsWinRate)
+    ? analyticsWinRate
+    : analyticsWinRate.toFixed(1);
+  const periodWon = pipelineAnalytics?.wonLeads ?? pipelineAnalytics?.won_leads ?? wonCount;
+  const periodResolved =
+    pipelineAnalytics?.resolvedLeads ?? pipelineAnalytics?.resolved_leads ?? leadsCount;
+  const periodTotal = pipelineAnalytics?.totalLeads ?? pipelineAnalytics?.total_leads ?? leadsCount;
+  const periodLabel =
+    pipelineAnalytics?.periodLabel ??
+    pipelineAnalytics?.period_label ??
+    (pipelinePeriod === 'last_week'
+      ? 'Last Week'
+      : pipelinePeriod === 'all_time'
+      ? 'All Time'
+      : 'This Week');
 
   const navItems = [
     {
@@ -114,9 +136,8 @@ export default function Sidebar({
                   </div>
                   {item.badge !== null && (
                     <span
-                      className={`nav-badge ${
-                        item.badgeVariant === 'urgent' ? 'badge-urgent' : 'badge-neutral'
-                      }`}
+                      className={`nav-badge ${item.badgeVariant === 'urgent' ? 'badge-urgent' : 'badge-neutral'
+                        }`}
                     >
                       {item.badge}
                     </span>
@@ -134,16 +155,40 @@ export default function Sidebar({
               <TrendingUp size={14} className="widget-icon" />
               <span>Pipeline Win Rate</span>
             </div>
-            <span className="widget-value">{winRate}%</span>
+            <span className="widget-value">{displayWinRate}%</span>
           </div>
+          {onSelectPipelinePeriod && (
+            <div className="sidebar-widget-tabs" role="tablist" aria-label="Sidebar Win Rate Period">
+              {[
+                { id: 'this_week', label: 'This Wk' },
+                { id: 'last_week', label: 'Last Wk' },
+                { id: 'all_time', label: 'All Time' }
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={pipelinePeriod === opt.id}
+                  className={`sidebar-period-pill ${pipelinePeriod === opt.id ? 'active' : ''}`}
+                  onClick={() => onSelectPipelinePeriod(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="progress-bar-bg">
             <div
               className="progress-bar-fill"
-              style={{ width: `${Math.min(100, winRate)}%` }}
+              style={{ width: `${Math.min(100, Number(analyticsWinRate) || 0)}%` }}
             />
           </div>
           <p className="widget-subtext">
-            {wonCount} of {leadsCount} deals converted
+            {periodResolved > 0
+              ? `${periodWon} won of ${periodResolved} resolved • ${periodLabel}`
+              : periodTotal > 0
+              ? `0 resolved • ${periodTotal} new (${periodLabel})`
+              : `No activity • ${periodLabel}`}
           </p>
         </div>
 

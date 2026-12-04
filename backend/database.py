@@ -41,13 +41,14 @@ if is_sqlite:
         connect_args={"check_same_thread": False}
     )
 
-    # Enable WAL mode for high-performance concurrent SQLite operations
+    # Enable WAL mode and foreign key constraints for SQLite operations
     @event.listens_for(engine, "connect")
     def set_sqlite_pragma(dbapi_connection, connection_record):
         try:
             cursor = dbapi_connection.cursor()
             cursor.execute("PRAGMA journal_mode=WAL")
             cursor.execute("PRAGMA synchronous=NORMAL")
+            cursor.execute("PRAGMA foreign_keys=ON")
             cursor.close()
         except Exception:
             pass

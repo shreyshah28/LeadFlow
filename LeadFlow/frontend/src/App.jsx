@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import DashboardStats from './components/DashboardStats';
+import PipelineWinRate from './components/PipelineWinRate';
 import FollowUpPanel from './components/FollowUpPanel';
 import LeadsTable from './components/LeadsTable';
 import AddLeadModal from './components/AddLeadModal';
@@ -13,7 +14,7 @@ import Toast from './components/Toast';
 
 import { api } from './services/api';
 import { INITIAL_LEADS } from './data/sampleLeads';
-import { getFollowUpStatus } from './utils/dateUtils';
+import { getFollowUpStatus, computeLocalPipelineAnalytics } from './utils/dateUtils';
 import { exportLeadsToCSV } from './utils/csvExport';
 
 const PROFILE_KEY = 'leadflow_profile_v2';
@@ -58,6 +59,11 @@ export default function App() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+
+  // 3b. Pipeline Win Rate Time-Based Analytics State
+  const [pipelinePeriod, setPipelinePeriod] = useState('this_week');
+  const [pipelineAnalytics, setPipelineAnalytics] = useState(null);
+  const [loadedAnalyticsPeriod, setLoadedAnalyticsPeriod] = useState(null);
 
   // 4. Modals State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -131,6 +137,43 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    let isMounted = true;
+    if (backendConnected !== true) {
+      return;
+    }
+    api
+      .getPipelineAnalytics(pipelinePeriod)
+      .then((data) => {
+        if (isMounted) {
+          setPipelineAnalytics(data);
+          setLoadedAnalyticsPeriod(pipelinePeriod);
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setPipelineAnalytics(null);
+        }
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [pipelinePeriod, backendConnected, leads]);
+
+  const effectivePipelineAnalytics = useMemo(() => {
+    if (
+      backendConnected === true &&
+      pipelineAnalytics &&
+      pipelineAnalytics.period === pipelinePeriod
+    ) {
+      return pipelineAnalytics;
+    }
+    return computeLocalPipelineAnalytics(leads, pipelinePeriod);
+  }, [backendConnected, pipelineAnalytics, leads, pipelinePeriod]);
+
+  const isAnalyticsLoading =
+    backendConnected === true && loadedAnalyticsPeriod !== pipelinePeriod;
+
   // Calculated Metrics
   const { wonCount, urgentCount } = useMemo(() => {
     let won = 0;
@@ -170,7 +213,10 @@ export default function App() {
       })
     );
     try {
-      await api.updateLead(leadId, { status: newStatus });
+      const updated = await api.updateLead(leadId, { status: newStatus });
+      setLeads((prev) =>
+        prev.map((lead) => (lead.id === updated.id ? updated : lead))
+      );
       showToast(`Status updated to ${newStatus}`, 'info');
     } catch (err) {
       showToast(`Failed to update status: ${err.message}`, 'error');
@@ -263,6 +309,9 @@ export default function App() {
         leadsCount={leads.length}
         urgentCount={urgentCount}
         wonCount={wonCount}
+        pipelinePeriod={pipelinePeriod}
+        onSelectPipelinePeriod={setPipelinePeriod}
+        pipelineAnalytics={effectivePipelineAnalytics}
         isMobileOpen={isMobileSidebarOpen}
         setIsMobileOpen={setIsMobileSidebarOpen}
         onOpenSettings={() => setIsSettingsModalOpen(true)}
@@ -316,6 +365,14 @@ export default function App() {
                     leads={leads}
                     activeStatusFilter={statusFilter}
                     onSelectStatusFilter={handleSelectStatusFilter}
+                  />
+
+                  {/* Time-Based Pipeline Win Rate Analytics */}
+                  <PipelineWinRate
+                    analytics={effectivePipelineAnalytics}
+                    selectedPeriod={pipelinePeriod}
+                    onSelectPeriod={setPipelinePeriod}
+                    isLoading={isAnalyticsLoading}
                   />
 
                   {/* Follow-up Urgency Panel */}

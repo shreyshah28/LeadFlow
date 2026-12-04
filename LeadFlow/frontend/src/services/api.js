@@ -131,6 +131,15 @@ export const api = {
   },
 
   /**
+   * Get time-based Pipeline Win Rate analytics (this_week, last_week, all_time)
+   */
+  async getPipelineAnalytics(period = 'this_week') {
+    const query = new URLSearchParams({ period });
+    const res = await fetch(`${API_BASE_URL}/analytics/pipeline?${query.toString()}`);
+    return handleResponse(res);
+  },
+
+  /**
    * Upload and import a CSV file into SQLite database
    */
   async uploadCSV(file) {

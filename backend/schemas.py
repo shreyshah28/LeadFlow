@@ -207,6 +207,79 @@ class StatsResponse(BaseModel):
     def upcomingLeads(self) -> int:
         return self.upcoming_leads
 
+class PipelineAnalyticsResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    period: str
+    period_label: str
+    date_range_label: str
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    timezone: str = "Asia/Kolkata"
+    new_leads: int
+    won_leads: int
+    lost_leads: int
+    resolved_leads: int
+    win_rate: float
+    conversion_rate: float
+    total_leads: int
+
+    @computed_field
+    @property
+    def periodLabel(self) -> str:
+        return self.period_label
+
+    @computed_field
+    @property
+    def dateRangeLabel(self) -> str:
+        return self.date_range_label
+
+    @computed_field
+    @property
+    def startDate(self) -> Optional[str]:
+        return self.start_date
+
+    @computed_field
+    @property
+    def endDate(self) -> Optional[str]:
+        return self.end_date
+
+    @computed_field
+    @property
+    def newLeads(self) -> int:
+        return self.new_leads
+
+    @computed_field
+    @property
+    def wonLeads(self) -> int:
+        return self.won_leads
+
+    @computed_field
+    @property
+    def lostLeads(self) -> int:
+        return self.lost_leads
+
+    @computed_field
+    @property
+    def resolvedLeads(self) -> int:
+        return self.resolved_leads
+
+    @computed_field
+    @property
+    def winRate(self) -> float:
+        return self.win_rate
+
+    @computed_field
+    @property
+    def conversionRate(self) -> float:
+        return self.conversion_rate
+
+    @computed_field
+    @property
+    def totalLeads(self) -> int:
+        return self.total_leads
+
+
 class CSVImportResult(BaseModel):
     total_rows: int
     imported_count: int
